@@ -38,9 +38,15 @@ if (import.meta.env.DEV) {
   }
 }
 
-function App() {
+/**
+ * Everything that sits inside the router. The browser wraps it in a
+ * BrowserRouter (App below); the build renders it inside a StaticRouter
+ * (src/entry-server.jsx) to prerender each page's markup, so both sides must
+ * render exactly this tree for hydration to match.
+ */
+export function AppRoutes() {
   return (
-    <BrowserRouter>
+    <>
       <RouteMeta />
       <GoogleAnalytics />
       <Routes>
@@ -53,6 +59,14 @@ function App() {
         ))}
         <Route path="*" element={<NotFound />} />
       </Routes>
+    </>
+  )
+}
+
+function App() {
+  return (
+    <BrowserRouter>
+      <AppRoutes />
     </BrowserRouter>
   )
 }

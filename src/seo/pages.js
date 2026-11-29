@@ -5,8 +5,9 @@
  *  - src/App.jsx            renders one <Route> per entry and says what each
  *                           path renders
  *  - src/seo/RouteMeta.jsx  keeps <head> in sync while navigating in the SPA
- *  - plugins/vite-plugin-seo.js  bakes the same tags into the built HTML and
- *                                generates sitemap.xml at build time
+ *  - plugins/vite-plugin-seo.js  bakes the same tags, JSON-LD and page markup
+ *                                into the built HTML, and generates sitemap.xml
+ *                                and llms.txt at build time
  *
  * Adding a route here gets it metadata, a prerendered HTML file and, unless it
  * is `noindex`, a sitemap entry. Two things still have to be added by hand:
@@ -121,4 +122,71 @@ export function headTagsFor(page) {
       { name: 'twitter:image', content: image },
     ],
   }
+}
+
+const ORGANIZATION_ID = `${SITE_URL}/#organization`
+const WEBSITE_ID = `${SITE_URL}/#website`
+
+/** The short page name, as it reads before " – Oreo Design" in its title. */
+function shortName(page) {
+  return page.title.split(' – ')[0]
+}
+
+/**
+ * The schema.org JSON-LD graph for one page. Every fact in it comes from the
+ * site itself (this file's titles and descriptions); add nothing here that a
+ * visitor can't read on oreoui.com.
+ *
+ *  - Organization and WebSite on every page, so each one names who publishes it.
+ *  - SoftwareApplication on the home page, which presents the library itself.
+ *  - BreadcrumbList on the other indexable pages (Home › Blocks, …).
+ */
+export function structuredDataFor(page) {
+  const url = SITE_URL + (page.path === '/' ? '/' : page.path)
+  const home = pages[0]
+
+  const graph = [
+    {
+      '@type': 'Organization',
+      '@id': ORGANIZATION_ID,
+      name: SITE_NAME,
+      url: `${SITE_URL}/`,
+      logo: `${SITE_URL}/apple-touch-icon.png`,
+    },
+    {
+      '@type': 'WebSite',
+      '@id': WEBSITE_ID,
+      name: SITE_NAME,
+      url: `${SITE_URL}/`,
+      description: home.description,
+      inLanguage: 'en',
+      publisher: { '@id': ORGANIZATION_ID },
+    },
+  ]
+
+  if (page.path === '/') {
+    graph.push({
+      '@type': 'SoftwareApplication',
+      '@id': `${SITE_URL}/#software`,
+      // What the site calls the library itself ("build with Oreo UI").
+      name: 'Oreo UI',
+      alternateName: 'Oreo',
+      url: `${SITE_URL}/`,
+      description: page.description,
+      applicationCategory: 'DesignApplication',
+      image: SITE_URL + DEFAULT_OG_IMAGE,
+      publisher: { '@id': ORGANIZATION_ID },
+    })
+  } else if (!page.noindex) {
+    graph.push({
+      '@type': 'BreadcrumbList',
+      '@id': `${url}#breadcrumb`,
+      itemListElement: [
+        { '@type': 'ListItem', position: 1, name: 'Home', item: `${SITE_URL}/` },
+        { '@type': 'ListItem', position: 2, name: shortName(page), item: url },
+      ],
+    })
+  }
+
+  return { '@context': 'https://schema.org', '@graph': graph }
 }
