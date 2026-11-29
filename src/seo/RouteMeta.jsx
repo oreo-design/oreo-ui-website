@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef } from 'react'
 import { useLocation } from 'react-router-dom'
-import { findPage, headTagsFor } from './pages'
+import { findPage, headTagsFor, structuredDataFor } from './pages'
 
 function selectorFor({ name, property }) {
   return name ? `meta[name="${name}"]` : `meta[property="${property}"]`
@@ -33,6 +33,19 @@ function upsertCanonical(href) {
   el.setAttribute('href', href)
 }
 
+// The build writes one JSON-LD block per page with this id (see
+// plugins/vite-plugin-seo.js); keep it describing the page being shown.
+function upsertStructuredData(data) {
+  let el = document.getElementById('structured-data')
+  if (!el) {
+    el = document.createElement('script')
+    el.id = 'structured-data'
+    el.type = 'application/ld+json'
+    document.head.appendChild(el)
+  }
+  el.textContent = JSON.stringify(data)
+}
+
 /**
  * Keeps <head> in sync with the current route.
  *
@@ -47,12 +60,14 @@ export default function RouteMeta() {
   const written = useRef(null)
 
   useLayoutEffect(() => {
-    const tags = headTagsFor(findPage(pathname))
+    const page = findPage(pathname)
+    const tags = headTagsFor(page)
     const selectors = tags.meta.map(selectorFor)
 
     document.title = tags.title
     tags.meta.forEach(upsertMeta)
     upsertCanonical(tags.canonical)
+    upsertStructuredData(structuredDataFor(page))
 
     written.current
       ?.filter((selector) => !selectors.includes(selector))
